@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mari & Niko</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: radial-gradient(circle, #ffdde1 0%, #ee9ca7 100%); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #canvas-container { width: 100vw; height: 100vh; display: block; }
+        
+        /* Pantalla de inicio ultra limpia */
+        #start-screen {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle, #ffdde1 0%, #ee9ca7 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 10; transition: opacity 1s; cursor: pointer;
+        }
+        #start-screen h1 { 
+            color: #d81b60; font-size: 4rem; margin: 0;
+            text-shadow: 2px 2px 10px rgba(255, 255, 255, 0.8);
+        }
+        .pulse-heart {
+            font-size: 3rem; margin-top: 20px; animation: heartbeat 1.5s infinite;
+        }
+        @keyframes heartbeat {
+            0% { transform: scale(1); }
+            10% { transform: scale(1.2); }
+            20% { transform: scale(1); }
+            30% { transform: scale(1.2); }
+            40% { transform: scale(1); }
+        }
+    </style>
+    <!-- Librerías 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+    <div id="start-screen">
+        <h1>Mari & Niko</h1>
+        <div class="pulse-heart">💗</div>
+        <p style="color: #d81b60; font-weight: bold; margin-top: 20px;">(Haz clic para encender la magia y la música)</p>
+    </div>
+
+    <div id="canvas-container"></div>
+    
+    <!-- AUDIO LOCAL -->
+    <audio id="bg-music" loop>
+        <source src="cancion.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        // --- SETUP THREE.JS ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 4, 20);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true; controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 + 0.1;
+
+        // --- ILUMINACIÓN ---
+        scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0xffaacc, 0.4);
+        scene.add(hemiLight);
+        
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(5, 15, 10);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        // --- MATERIAL DE JUGUETE ---
+        const getToyMaterial = (colorCode) => {
+            return new THREE.MeshStandardMaterial({ color: colorCode, roughness: 0.3, metalness: 0.1 });
+        };
+
+        // --- 1. TEXTO FLOTANTE ---
+        function createText() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 800; canvas.height = 200;
+            const ctx = canvas.getContext('2d');
+            ctx.font = 'bold 100px "Segoe UI", sans-serif';
+            ctx.fillStyle = '#d81b60'; 
+            ctx.textAlign = 'center';
+            ctx.shadowColor = 'rgba(255,255,255,0.8)';
+            ctx.shadowBlur = 10;
+            ctx.fillText("Mari & Niko", 400, 130);
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            const material = new THREE.SpriteMaterial({ map: texture });
+            const sprite = new THREE.Sprite(material);
+            sprite.scale.set(16, 4, 1);
+            return sprite;
+        }
+        const textSprite = createText();
+        textSprite.position.set(0, 9, -2);
+        scene.add(textSprite);
+
+        // --- 2. CORAZÓN CENTRAL ---
+        const heartShape = new THREE.Shape();
+        const x = 0, y = 0;
+        heartShape.moveTo( x + 5, y + 5 );
+        heartShape.bezierCurveTo( x + 5, y + 5, x + 4, y, x, y );
+        heartShape.bezierCurveTo( x - 6, y, x - 6, y + 7,x - 6, y + 7 );
+        heartShape.bezierCurveTo( x - 6, y + 11, x - 3, y + 15.4, x + 5, y + 19 );
+        heartShape.bezierCurveTo( x + 12, y + 15.4, x + 16, y + 11, x + 16, y + 7 );
+        heartShape.bezierCurveTo( x + 16, y + 7, x + 16, y, x + 10, y );
+        heartShape.bezierCurveTo( x + 7, y, x + 5, y + 5, x + 5, y + 5 );
+
+        const extrudeSettings = { depth: 1.5, bevelEnabled: true, bevelSegments: 4, steps: 2, bevelSize: 1, bevelThickness: 1 };
+        const heartGeometry = new THREE.ExtrudeGeometry(heartShape, extrudeSettings);
+        const heartMesh = new THREE.Mesh(heartGeometry, getToyMaterial(0xff3366));
+        
+        heartGeometry.computeBoundingBox();
+        const offset = -0.5 * (heartGeometry.boundingBox.max.x - heartGeometry.boundingBox.min.x);
+        heartMesh.position.set(offset + 2.5, 2, 0); 
+        heartMesh.rotation.x = Math.PI; 
+        heartMesh.scale.set(0.18, 0.18, 0.18);
+        heartMesh.castShadow = true;
+        scene.add(heartMesh);
+
+        // --- 3. SPIDERMAN ---
+        const spiderman = new THREE.Group();
+        const smHeadGeo = new THREE.SphereGeometry(1.2, 32, 32);
+        const smHead = new THREE.Mesh(smHeadGeo, getToyMaterial(0xcc0000));
+        smHead.position.set(0, 2.5, 0); smHead.castShadow = true;
+        spiderman.add(smHead);
+
+        const eyeBgGeo = new THREE.SphereGeometry(0.45, 16, 16);
+        const eyeGeo = new THREE.SphereGeometry(0.35, 16, 16);
+        
+        const leftEyeBg = new THREE.Mesh(eyeBgGeo, getToyMaterial(0x111111));
+        leftEyeBg.position.set(-0.4, 2.6, 1.05); leftEyeBg.scale.set(1, 1.2, 0.3); leftEyeBg.rotation.z = Math.PI / 8;
+        const leftEye = new THREE.Mesh(eyeGeo, getToyMaterial(0xffffff));
+        leftEye.position.set(-0.4, 2.6, 1.15); leftEye.scale.set(1, 1.2, 0.3); leftEye.rotation.z = Math.PI / 8;
+        spiderman.add(leftEyeBg, leftEye);
+
+        const rightEyeBg = new THREE.Mesh(eyeBgGeo, getToyMaterial(0x111111));
+        rightEyeBg.position.set(0.4, 2.6, 1.05); rightEyeBg.scale.set(1, 1.2, 0.3); rightEyeBg.rotation.z = -Math.PI / 8;
+        const rightEye = new THREE.Mesh(eyeGeo, getToyMaterial(0xffffff));
+        rightEye.position.set(0.4, 2.6, 1.15); rightEye.scale.set(1, 1.2, 0.3); rightEye.rotation.z = -Math.PI / 8;
+        spiderman.add(rightEyeBg, rightEye);
+
+        const smBodyGeo = new THREE.CylinderGeometry(0.6, 0.7, 1.5, 32);
+        const smBody = new THREE.Mesh(smBodyGeo, getToyMaterial(0x0033cc));
+        smBody.position.set(0, 1.2, 0); smBody.castShadow = true;
+        spiderman.add(smBody);
+        spiderman.position.set(6, 0, 2);
+        scene.add(spiderman);
+
+        // --- 4. TORTUGUITA ---
+        const turtle = new THREE.Group();
+        const shellGeo = new THREE.SphereGeometry(1.5, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+        const shell = new THREE.Mesh(shellGeo, getToyMaterial(0x228B22));
+        shell.position.set(0, 0.5, 0); shell.castShadow = true;
+        turtle.add(shell);
+
+        const bellyGeo = new THREE.CylinderGeometry(1.48, 1.48, 0.2, 32);
+        const belly = new THREE.Mesh(bellyGeo, getToyMaterial(0xf5deb3));
+        belly.position.set(0, 0.4, 0);
+        turtle.add(belly);
+
+        const tHeadGeo = new THREE.SphereGeometry(0.7, 32, 32);
+        const tHead = new THREE.Mesh(tHeadGeo, getToyMaterial(0x90ee90));
+        tHead.position.set(0, 0.8, 1.6); tHead.castShadow = true;
+        turtle.add(tHead);
+
+        const tEyeGeo = new THREE.SphereGeometry(0.1, 16, 16);
+        const tEyeMat = getToyMaterial(0x111111);
+        const tEyeL = new THREE.Mesh(tEyeGeo, tEyeMat); tEyeL.position.set(0.3, 1, 2.15);
+        const tEyeR = new THREE.Mesh(tEyeGeo, tEyeMat); tEyeR.position.set(-0.3, 1, 2.15);
+        
+        const cheekGeo = new THREE.SphereGeometry(0.15, 16, 16);
+        const cheekMat = getToyMaterial(0xff69b4);
+        const cheekL = new THREE.Mesh(cheekGeo, cheekMat); cheekL.position.set(0.5, 0.8, 2.0); cheekL.scale.z = 0.2;
+        const cheekR = new THREE.Mesh(cheekGeo, cheekMat); cheekR.position.set(-0.5, 0.8, 2.0); cheekR.scale.z = 0.2;
+        turtle.add(tEyeL, tEyeR, cheekL, cheekR);
+
+        const legGeo = new THREE.SphereGeometry(0.4, 32, 32);
+        const tLegMat = getToyMaterial(0x90ee90);
+        const posLegs = [[1.2, 0.3, 1], [-1.2, 0.3, 1], [1, 0.3, -1.2], [-1, 0.3, -1.2]];
+        posLegs.forEach(pos => {
+            const leg = new THREE.Mesh(legGeo, tLegMat);
+            leg.position.set(pos[0], pos[1], pos[2]);
+            turtle.add(leg);
+        });
+
+        turtle.position.set(-6, 0, 2);
+        turtle.rotation.y = Math.PI / 4; 
+        scene.add(turtle);
+
+        // --- 5. PARTÍCULAS ---
+        const pGeo = new THREE.BufferGeometry();
+        const pCount = 300;
+        const pArray = new Float32Array(pCount * 3);
+        for(let i=0; i < pCount * 3; i++) { pArray[i] = (Math.random() - 0.5) * 40; }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pArray, 3));
+        const pMat = new THREE.PointsMaterial({ size: 0.15, color: 0xffffff, transparent: true, opacity: 0.6 });
+        const particles = new THREE.Points(pGeo, pMat);
+        scene.add(particles);
+
+        // --- INTERACTIVIDAD 3D ---
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        window.addEventListener('click', (event) => {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+
+            const intersects = raycaster.intersectObjects([heartMesh, smHead, shell]);
+            if (intersects.length > 0) {
+                const obj = intersects[0].object;
+                if (obj === heartMesh) {
+                    heartMesh.scale.set(0.25, 0.25, 0.25);
+                    setTimeout(() => heartMesh.scale.set(0.18, 0.18, 0.18), 150);
+                } 
+                else if (obj === shell) {
+                    tHead.position.z = 1.0; 
+                    turtle.position.y += 2;
+                    setTimeout(() => tHead.position.z = 1.6, 500);
+                }
+                else if (obj === smHead) {
+                    spiderman.position.y += 3;
+                    spiderman.rotation.x -= Math.PI * 2;
+                }
+            }
+        });
+
+        // --- ANIMACIÓN ---
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+
+            const scale = 0.18 + Math.sin(t * 4) * 0.01;
+            heartMesh.scale.set(scale, scale, scale);
+            heartMesh.position.y = 5 + Math.sin(t * 2) * 0.3;
+            heartMesh.rotation.y = Math.sin(t) * 0.3;
+
+            textSprite.position.y = 9 + Math.sin(t * 1.5) * 0.2;
+
+            if(turtle.position.y > 0) turtle.position.y -= 0.1;
+            if(spiderman.position.y > 0) {
+                spiderman.position.y -= 0.1;
+                spiderman.rotation.y += 0.05; 
+            } else {
+                spiderman.rotation.y = -Math.PI / 6; 
+            }
+
+            particles.rotation.y = t * 0.03;
+            particles.position.y = Math.sin(t * 0.5) * 2;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // --- INICIAR MÚSICA Y 3D AL HACER CLIC ---
+        document.getElementById('start-screen').addEventListener('click', () => {
+            // Ocultar pantalla
+            document.getElementById('start-screen').style.opacity = '0';
+            setTimeout(() => document.getElementById('start-screen').style.display = 'none', 1000);
+            
+            // Reproducir Audio Local
+            const audio = document.getElementById('bg-music');
+            audio.play().catch(error => {
+                console.log("No se pudo reproducir el audio: ", error);
+            });
+            
+            // Iniciar animación 3D
+            animate();
+        });
+
+        // Responsive
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
